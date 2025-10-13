@@ -8,8 +8,8 @@ scikit-learn
 scipy
 
 # Torch & models
-torch
-torchvision
+# torch
+# torchvision
 
 # Transformers & open-vocab detection
 transformers
