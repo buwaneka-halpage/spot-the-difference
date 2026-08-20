@@ -51,6 +51,58 @@ Detector scores overlapping the heatmap are boosted: `score' = score * (1 + λ *
 
 ---
 
+## Main technologies
+
+**Q. What are the main technologies used in this project?**
+
+Answer: Python **3.12** and **PyTorch 2.5.1** (CUDA) as the runtime. The product is Jupyter notebooks, not a packaged service. Four model families, then classical matching:
+
+1. **Open-vocabulary detection** — Hugging Face `transformers`: OWL-ViT `google/owlvit-base-patch32` and optional Grounding DINO `IDEA-Research/grounding-dino-base`.
+2. **Change localization** — `timm` ViT-B/16 (`vit_base_patch16_224`) in a Siamese setup; advanced notebook adds `torch.nn.MultiheadAttention` (ChangeFormer).
+3. **Appearance matching** — OpenCLIP `ViT-B-32` weights `laion2b_s34b_b79k`.
+4. **Box ensemble** — `ensemble-boxes` Weighted Boxes Fusion.
+
+Assignment is `scipy.optimize.linear_sum_assignment` (Hungarian). Images: OpenCV + Pillow + Albumentations. Tables/metrics: pandas, NumPy, a custom set-F1 (not sklearn’s `f1_score`). Env: conda `octwave-spotdiff`, CUDA 12.x in `environment.yml`.
+
+YOLO (`ultralytics`, YOLOv9c / v8n fallback) and torchvision Faster R-CNN are **experiment** stacks (v2, advanced, yolov12, v3 script), not the enhanced default.
+
+**Spoken 30 seconds:** “PyTorch on GPU, Hugging Face OWL-ViT plus Grounding DINO for open-vocab boxes, a timm ViT-B/16 Siamese heatmap for where things changed, OpenCLIP for crop similarity, WBF to fuse detectors, and Hungarian matching in scipy. Classic CV around that: OpenCV, Albumentations, pandas. YOLO only in the ablation notebooks.”
+
+| Role | Technology | Exact artifact |
+|------|------------|----------------|
+| Language / notebooks | Python 3.12, Jupyter (`ipykernel`, `jupyter`) | `environment.yml`, `requirements/notebooks.txt` |
+| DL framework | PyTorch 2.5.1 + torchvision, CUDA | executed notebook; `requirements/torch.txt` |
+| Open-vocab detect | Hugging Face Transformers | `OwlViTForObjectDetection`, `AutoModelForZeroShotObjectDetection` |
+| Detector weights | OWL-ViT-B/32, Grounding DINO-base | `google/owlvit-base-patch32`, `IDEA-Research/grounding-dino-base` |
+| Backbones | `timm` | `vit_base_patch16_224`; v2 also `tf_efficientnet_b7` |
+| CLIP | `open-clip-torch` | `ViT-B-32`, `laion2b_s34b_b79k` |
+| Box fusion | `ensemble-boxes` | `weighted_boxes_fusion`, `iou_thr=0.55` |
+| Matching | SciPy | `linear_sum_assignment` |
+| Augmentation | Albumentations | Flip, Affine, ColorJitter, CoarseDropout |
+| Images | OpenCV, Pillow | CLAHE/diff-map in v3; heatmap upsample |
+| Data / viz | pandas, NumPy, matplotlib | `train.csv` / `test.csv` |
+| Closed-vocab (experiments) | Ultralytics YOLO | `yolov9c.pt` (yolov12 load falls back here) |
+| Closed-vocab (v3 script) | torchvision Faster R-CNN | `fasterrcnn_resnet50_fpn(pretrained=True)` |
+| Alignment (v3 script) | OpenCV SIFT + FLANN + RANSAC | Lowe 0.7, RANSAC 5.0 |
+
+**Q. Why this stack instead of Detectron2 / MMDetection / a VLM?**
+
+Answer: Detectors are used as **frozen zero-shot** models with a training-set vocabulary. Transformers + timm + Ultralytics install in a notebook with `ensure()`. Detectron2 would be COCO-centric and heavier. An MLLM could name differences but would not give calibrated set-F1 at 1482 pairs inside the contest setup. We compose pretrained specialists and tune five scalars.
+
+**Q. What is each library doing, one line?**
+
+- **PyTorch / timm:** Siamese ViT forward, optional ChangeFormer, training loops in baseline/advanced/YOLO notebooks.
+- **transformers:** OWL-ViT and Grounding DINO inference.
+- **open_clip:** L2-normalized crop embeddings; cosine mapped `(sim+1)/2`.
+- **ensemble-boxes:** merge TTA × detector lists; not NMS.
+- **scipy:** optimal bipartite matching of boxes.
+- **Albumentations:** pair augmentations for the (mostly unused in enhanced) Siamese trainer.
+- **OpenCV:** resize heatmap, optional CLAHE/sharpen/diff-map, SIFT alignment on `origin/buwa`.
+- **pandas:** CSV I/O and label normalization.
+- **ultralytics:** COCO detector in v2/advanced/yolov12 only.
+
+---
+
 ## Problem and data
 
 **Q. What is the task?**
